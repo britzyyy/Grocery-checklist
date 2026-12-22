@@ -20,6 +20,10 @@
     .summary { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 12px; }
     .category-nav { display: flex; gap: 8px; overflow-x: auto; margin-bottom: 12px; }
     .category-tab { flex: 0 0 auto; border: 1px solid var(--line); background: #fff; color: var(--muted); }
+    .search-form { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; margin-bottom: 12px; }
+    .search-form input { min-width: 0; min-height: 42px; border: 1px solid var(--line); border-radius: 9px; background: #fff; color: var(--ink); padding: 8px 10px; }
+    .search-form button { background: var(--green); color: #fff; }
+    .search-form .clear-search-btn { border: 1px solid var(--line); background: #fff; color: var(--muted); }
     .category-tab[aria-pressed="true"] { border-color: var(--green); background: var(--green); color: #fff; }
     .empty-state { color: var(--muted); text-align: center; }
     .stat { background: var(--green-light); border-radius: 14px; padding: 12px 14px; }
@@ -31,6 +35,11 @@
     .shopping-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px 10px; padding-top: 10px; }
     .shopping-item { display: flex; justify-content: space-between; gap: 8px; border-bottom: 1px solid #dbeae3; padding: 7px 2px; font-size: 14px; }
     .shopping-item strong { color: var(--green); text-align: right; white-space: nowrap; }
+    .shopping-price { display: block; margin-top: 3px; color: var(--muted); font-size: 12px; }
+    .price-note { grid-column: 1 / -1; color: var(--muted); font-size: 12px; line-height: 1.5; }
+    .price-note a { color: var(--green); }
+    .price-total { grid-column: 1 / -1; margin-top: 4px; padding-top: 9px; border-top: 1px solid #d6e9e0; font-weight: 750; }
+    .price-total strong { color: var(--green); }
     .card-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 10px; border-bottom: 1px solid #edf2ef; }
     .dish-title { font-size: 16px; font-weight: 750; }
     .price-wrap { display: flex; align-items: center; gap: 3px; color: var(--green); font-weight: 800; }
@@ -38,7 +47,8 @@
     .items { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 10px; padding-top: 8px; }
     .item { display: flex; align-items: center; min-height: 38px; border-radius: 8px; cursor: pointer; font-size: 14px; }
     .item input { width: 19px; height: 19px; margin: 0 9px 0 2px; accent-color: var(--green); }
-    .item.checked span { color: #9aa49f; text-decoration: line-through; }
+    .item.checked .item-name { color: #9aa49f; text-decoration: line-through; }
+    .ingredient-price { flex: 0 0 auto; max-width: 46%; color: var(--muted); font-size: 11px; text-align: right; }
     .footer { position: fixed; z-index: 10; right: 0; bottom: 0; left: 0; border-top: 1px solid rgba(255,255,255,0.12); background: #17372f; color: #fff; padding: 14px 16px calc(14px + env(safe-area-inset-bottom)); box-shadow: 0 -4px 18px rgba(20, 48, 40, 0.12); }
     .footer-inner { max-width: 688px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
     .total-label { color: #bed0c8; font-size: 12px; }
@@ -54,9 +64,11 @@
     .card-tools { display: flex; align-items: center; gap: 5px; }
     .remove-btn { min-height: 32px; background: #fbeaea; color: #a33c3c; padding: 6px 8px; }
     .item-remove { margin-left: auto; min-height: 30px; background: transparent; color: #a33c3c; padding: 4px 7px; }
-    .item .item-name { flex: 1; }
+    .item .item-name { flex: 1; min-width: 0; }
     @media (max-width: 520px) {
       .items, .shopping-grid { grid-template-columns: 1fr; }
+      .search-form { grid-template-columns: 1fr 1fr; }
+      .search-form input { grid-column: 1 / -1; }
       .add-dish-form { grid-template-columns: 1fr 82px; }
       .add-dish-form button { grid-column: 1 / -1; }
       .add-ingredient-form { grid-template-columns: 70px 90px 1fr; }
@@ -69,6 +81,11 @@
     <h1>Menu & Grocery</h1>
     <p class="subtitle">Check off ingredients and edit dish prices. Open once online (HTTPS) to use offline.</p>
     <nav class="category-nav" id="categoryNav" aria-label="Menu categories"></nav>
+    <form class="search-form" id="searchForm" role="search">
+      <input id="searchInput" type="search" placeholder="Search dishes or ingredients" aria-label="Search dishes or ingredients" />
+      <button type="submit">Search</button>
+      <button class="clear-search-btn" id="clearSearchBtn" type="button">Clear</button>
+    </form>
     <div class="summary">
       <div class="stat"><div class="stat-label">Items checked</div><div class="stat-value" id="progress">0 / 0</div></div>
       <div class="stat"><div class="stat-label">Dishes</div><div class="stat-value" id="dishCount">0</div></div>
@@ -78,6 +95,7 @@
         <div class="dish-title">Shopping summary</div>
       </div>
       <div class="shopping-grid" id="shoppingSummary"></div>
+      <div class="shopping-grid" id="priceSummary"></div>
     </section>
     <form class="add-dish-form" id="addDishForm">
       <input id="dishName" type="text" placeholder="New dish name" required />
@@ -110,10 +128,31 @@
       { id: 6, name: "6. Mango Float", price: 450, items: ["1 pack grahams", "1 can condensed milk", "1 can evap", "1 can all purpose cream", "2 pieces mango"] },
       { id: 7, name: "7. Escabeche", price: 550, items: ["2 pieces whole big fish", "1 bottle ketchup", "1 kg carrots", "1 piece bell pepper", "1 bottle patis", "1 bottle suka"] }
     ];
+    const priceReferences = {
+      "eggs": { unit: "pieces", low: 7, high: 9, label: "Medium eggs" },
+      "carrots": { unit: "kilo", low: 60, high: 160, label: "Carrots" },
+      "patatas": { unit: "kilo", low: 80, high: 180, label: "White potatoes" },
+      "whole chicken": { unit: "kilo", low: 160, high: 240, label: "Whole chicken" },
+      "bell pepper": { unit: "kilo", low: 80, high: 350, label: "Red/green bell pepper" },
+      "mango": { unit: "kilo", low: 130, high: 350, label: "Carabao mango" }
+    };
+    const packagedPriceReferences = {
+      "evap": "DTI example: Viva 330 mL ₱10.00",
+      "condensed milk": "DTI example: Jersey 390 g ₱44.50",
+      "suka": "DTI example: Datu Puti 350 mL ₱19.25",
+      "patis": "DTI example: Datu Puti 350 mL ₱28.50"
+    };
+    const packagedSRPExamples = [
+      "Evaporated milk, Viva 330 mL: ₱10.00",
+      "Jersey sweetened condensed creamer, 390 g: ₱44.50",
+      "Vinegar, Datu Puti 350 mL: ₱19.25",
+      "Patis, Datu Puti 350 mL: ₱28.50"
+    ];
 
     let data = JSON.parse(localStorage.getItem("menuData") || "null") || defaultData;
     let currentCategory = localStorage.getItem("menuCategory") || "General";
     if (!categories.includes(currentCategory)) currentCategory = "General";
+    let searchTerm = "";
     data = data.map(dish => ({
       ...dish,
       category: categories.includes(dish.category) ? dish.category : "General"
@@ -126,17 +165,29 @@
       localStorage.setItem("menuCategory", currentCategory);
     }
 
+    function getCategoryDishes() {
+      return data.filter(dish => dish.category === currentCategory);
+    }
+
+    function getVisibleDishes() {
+      const categoryDishes = getCategoryDishes();
+      if (!searchTerm) return categoryDishes;
+      return categoryDishes.filter(dish =>
+        `${dish.name} ${dish.items.join(" ")}`.toLowerCase().includes(searchTerm)
+      );
+    }
+
     function updateTotal() {
-      const categoryDishes = data.filter(dish => dish.category === currentCategory);
-      const total = categoryDishes.reduce((sum, dish) => sum + (Number(dish.price) || 0), 0);
+      const visibleDishes = getVisibleDishes();
+      const total = visibleDishes.reduce((sum, dish) => sum + (Number(dish.price) || 0), 0);
       document.getElementById("total").textContent = "₱" + total.toLocaleString();
-      const itemCount = categoryDishes.reduce((sum, dish) => sum + dish.items.length, 0);
-      const checkedCount = categoryDishes.reduce(
+      const itemCount = visibleDishes.reduce((sum, dish) => sum + dish.items.length, 0);
+      const checkedCount = visibleDishes.reduce(
         (sum, dish) => sum + dish.items.filter((_, index) => checks[`${dish.id}-${index}`]).length,
         0
       );
       document.getElementById("progress").textContent = `${checkedCount} / ${itemCount}`;
-      document.getElementById("dishCount").textContent = categoryDishes.length;
+      document.getElementById("dishCount").textContent = visibleDishes.length;
     }
 
     function toggleItem(key) {
@@ -150,6 +201,34 @@
       if (dish) dish.price = Number(val) || 0;
       save();
       updateTotal();
+    }
+
+    function getIngredientPriceLabel(rawItem) {
+      const text = rawItem.trim().toLowerCase();
+      const match = text.match(/^(\d+(?:\.\d+)?)\s+(kilo|kg|pack|can|bottle|piece|pieces|liter|liters|ml)\s+(.+)$/);
+      const quantity = match ? Number(match[1]) : 0;
+      const rawUnit = match ? match[2] : "";
+      const name = match ? match[3] : text.replace(/^\d+(?:\.\d+)?\s+/, "");
+      const unit = rawUnit === "kg" || rawUnit === "kilo" ? "kilo"
+        : rawUnit === "piece" || rawUnit === "pieces" ? "pieces"
+        : rawUnit === "liter" || rawUnit === "liters" ? "liters"
+        : rawUnit === "pack" ? "packs"
+        : rawUnit === "can" ? "cans"
+        : rawUnit === "bottle" ? "bottles"
+        : rawUnit;
+      const reference = priceReferences[name];
+
+      if (reference) {
+        if (unit === reference.unit && quantity > 0) {
+          const low = (quantity * reference.low).toLocaleString();
+          const high = (quantity * reference.high).toLocaleString();
+          return `Est. ₱${low}–₱${high}`;
+        }
+        const priceUnit = reference.unit === "pieces" ? "piece" : "kg";
+        return `Rate: ₱${reference.low}–₱${reference.high}/${priceUnit}`;
+      }
+
+      return packagedPriceReferences[name] || "";
     }
 
     function resetChecks() {
@@ -232,7 +311,7 @@
 
       function add(name, quantity, unit) {
         const key = name.toLowerCase();
-        const item = totals.get(key) || { name: aliases[key] || name, quantities: new Map(), dishCount: 0 };
+        const item = totals.get(key) || { name: aliases[key] || name, key, quantities: new Map(), dishCount: 0 };
         if (quantity) {
           item.quantities.set(unit, (item.quantities.get(unit) || 0) + quantity);
         } else {
@@ -282,21 +361,49 @@
         if (item.dishCount) {
           parts.push(`${item.dishCount} dish${item.dishCount === 1 ? "" : "es"}`);
         }
-        return { name: item.name, amount: parts.join(" + ") };
+        const price = priceReferences[item.key];
+        const pricedQuantity = price ? (item.quantities.get(price.unit) || 0) : 0;
+        return {
+          name: item.name,
+          amount: parts.join(" + "),
+          price,
+          pricedQuantity,
+          estimatedLow: price ? pricedQuantity * price.low : 0,
+          estimatedHigh: price ? pricedQuantity * price.high : 0
+        };
       });
     }
 
     function renderShoppingSummary() {
       const summary = document.getElementById("shoppingSummary");
-      const categoryDishes = data.filter(dish => dish.category === currentCategory);
+      const priceSummary = document.getElementById("priceSummary");
       document.querySelector(".shopping-card .dish-title").textContent = `${currentCategory} shopping summary`;
-      const items = aggregateShoppingList(categoryDishes);
+      const items = aggregateShoppingList(getVisibleDishes());
       summary.innerHTML = items.length ? items.map(item => `
         <div class="shopping-item">
-          <span>${item.name}</span>
+          <span>${item.name}${item.price ? `<small class="shopping-price">${item.pricedQuantity
+            ? `Estimated for ${item.pricedQuantity} ${item.price.unit}: ₱${item.estimatedLow.toLocaleString()}–₱${item.estimatedHigh.toLocaleString()}`
+            : `Reference: ₱${item.price.low}–₱${item.price.high} per ${item.price.unit === "pieces" ? "piece" : "kilo"}`}</small>` : ""}</span>
           <strong>${item.amount}</strong>
         </div>
       `).join("") : `<div class="empty-state">No ingredients yet.</div>`;
+
+      const pricedItems = items.filter(item => item.pricedQuantity > 0);
+      const estimateLow = pricedItems.reduce((sum, item) => sum + item.estimatedLow, 0);
+      const estimateHigh = pricedItems.reduce((sum, item) => sum + item.estimatedHigh, 0);
+      priceSummary.innerHTML = `
+        <div class="price-total">Partial ingredient estimate (priced quantities only):
+          <strong>₱${estimateLow.toLocaleString()}–₱${estimateHigh.toLocaleString()}</strong>
+        </div>
+        <div class="price-note">
+          Fresh-food ranges: DA Noche Buena guide, Dec. 21, 2026; the guide does not provide Cebu-specific rates.
+          Packaged examples (brand and size specific): ${packagedSRPExamples.join("; ")}.
+          DTI SRPs effective May 11, 2026.
+          Items without a matching published unit or exact package are not included in the estimate.
+          Sources: <a href="https://www.da.gov.ph/wp-content/uploads/2026/12/Noche-Buena-Price-Guide-December-21-2026.pdf" target="_blank" rel="noopener">DA price guide</a>
+          · <a href="https://www.dti.gov.ph/dti-consumer-space/dti-programs-projects/dti-e-presyo" target="_blank" rel="noopener">DTI e-Presyo</a>.
+        </div>
+      `;
     }
 
     function renderCategories() {
@@ -319,8 +426,8 @@
 
     function render() {
       const app = document.getElementById("app");
-      const categoryDishes = data.filter(dish => dish.category === currentCategory);
-      app.innerHTML = categoryDishes.length ? categoryDishes.map(dish => `
+      const visibleDishes = getVisibleDishes();
+      app.innerHTML = visibleDishes.length ? visibleDishes.map(dish => `
         <div class="card">
           <div class="card-header">
             <div class="dish-title">${dish.name}</div>
@@ -336,6 +443,7 @@
               <label class="item ${isChecked ? 'checked' : ''}">
                 <input type="checkbox" ${isChecked ? 'checked' : ''} onchange="toggleItem('${key}')" />
                 <span class="item-name">${item}</span>
+                ${getIngredientPriceLabel(item) ? `<small class="ingredient-price">${getIngredientPriceLabel(item)}</small>` : ""}
                 <button class="item-remove" type="button" onclick="event.stopPropagation(); removeIngredient(${dish.id}, ${idx})">×</button>
               </label>
             `;
@@ -357,7 +465,7 @@
             <button type="submit">Add</button>
           </form>
         </div>
-      `).join("") : `<div class="card empty-state">No dishes in ${currentCategory} yet. Add a dish above to get started.</div>`;
+      `).join("") : `<div class="card empty-state">${searchTerm ? "No dishes match your search." : `No dishes in ${currentCategory} yet. Add a dish above to get started.`}</div>`;
       renderCategories();
       updateTotal();
       renderShoppingSummary();
@@ -371,6 +479,16 @@
       addDish(nameInput.value.trim(), priceInput.value);
       event.target.reset();
       priceInput.value = "0";
+    });
+    document.getElementById("searchForm").addEventListener("submit", event => {
+      event.preventDefault();
+      searchTerm = document.getElementById("searchInput").value.trim().toLowerCase();
+      render();
+    });
+    document.getElementById("clearSearchBtn").addEventListener("click", () => {
+      searchTerm = "";
+      document.getElementById("searchInput").value = "";
+      render();
     });
 
     let deferredInstallPrompt;
