@@ -1,0 +1,22 @@
+{
+  "name": "Menu & Grocery Checklist",
+  "short_name": "Menu & Grocery",
+  "description": "A simple grocery checklist and budget planner.",
+  "start_url": "./ingredients.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f5f8f6",
+  "theme_color": "#137a63",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

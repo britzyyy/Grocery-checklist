@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#137a63" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Menu & Budget" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <title>Menu & Grocery Checklist</title>
+  <style>
+    :root { color-scheme: light; --green: #137a63; --green-light: #dff3ec; --ink: #1c2925; --muted: #68766f; --line: #dde7e2; }
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 24px 16px calc(112px + env(safe-area-inset-bottom)); background: #f5f8f6; color: var(--ink); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+    .shell { max-width: 720px; margin: 0 auto; }
+    h1 { margin: 0; font-size: 26px; letter-spacing: -0.5px; }
+    .subtitle { margin: 6px 0 18px; color: var(--muted); font-size: 14px; }
+    .summary { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 12px; }
+    .stat { background: var(--green-light); border-radius: 14px; padding: 12px 14px; }
+    .stat-label { color: var(--muted); font-size: 12px; }
+    .stat-value { margin-top: 2px; color: var(--green); font-size: 18px; font-weight: 800; }
+    .card { margin-bottom: 12px; padding: 14px; overflow: hidden; border: 1px solid var(--line); border-radius: 16px; background: #fff; box-shadow: 0 3px 14px rgba(36, 78, 64, 0.06); }
+    .shopping-card { background: #edf7f3; border-color: #cce6da; }
+    .shopping-card .card-header { border-bottom-color: #d6e9e0; }
+    .shopping-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px 10px; padding-top: 10px; }
+    .shopping-item { display: flex; justify-content: space-between; gap: 8px; border-bottom: 1px solid #dbeae3; padding: 7px 2px; font-size: 14px; }
+    .shopping-item strong { color: var(--green); text-align: right; white-space: nowrap; }
+    .card-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 10px; border-bottom: 1px solid #edf2ef; }
+    .dish-title { font-size: 16px; font-weight: 750; }
+    .price-wrap { display: flex; align-items: center; gap: 3px; color: var(--green); font-weight: 800; }
+    .price-input { width: 76px; border: 1px solid var(--line); border-radius: 9px; background: #f9fbfa; color: var(--green); padding: 7px 6px; text-align: right; font-size: 15px; font-weight: 800; }
+    .items { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 10px; padding-top: 8px; }
+    .item { display: flex; align-items: center; min-height: 38px; border-radius: 8px; cursor: pointer; font-size: 14px; }
+    .item input { width: 19px; height: 19px; margin: 0 9px 0 2px; accent-color: var(--green); }
+    .item.checked span { color: #9aa49f; text-decoration: line-through; }
+    .footer { position: fixed; z-index: 10; right: 0; bottom: 0; left: 0; border-top: 1px solid rgba(255,255,255,0.12); background: #17372f; color: #fff; padding: 14px 16px calc(14px + env(safe-area-inset-bottom)); box-shadow: 0 -4px 18px rgba(20, 48, 40, 0.12); }
+    .footer-inner { max-width: 688px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .total-label { color: #bed0c8; font-size: 12px; }
+    .total-amount { margin-top: 1px; color: #81dfbd; font-size: 24px; font-weight: 850; }
+    .actions { display: flex; gap: 8px; }
+    button { min-height: 42px; border: 0; border-radius: 10px; padding: 10px 12px; font-weight: 750; cursor: pointer; }
+    .install-btn { background: #81dfbd; color: #17372f; display: none; }
+    .reset-btn { background: #38564d; color: #fff; }
+    .add-dish-form { display: grid; grid-template-columns: 1fr 90px auto; gap: 8px; margin-bottom: 12px; }
+    .add-dish-form input, .add-ingredient-form input, .add-ingredient-form select { min-width: 0; min-height: 42px; border: 1px solid var(--line); border-radius: 9px; background: #fff; color: var(--ink); padding: 8px 10px; }
+    .add-dish-form button, .add-ingredient-form button { background: var(--green); color: #fff; }
+    .add-ingredient-form { display: grid; grid-template-columns: 70px 90px 1fr auto; gap: 6px; margin-top: 10px; padding-top: 10px; border-top: 1px solid #edf2ef; }
+    .card-tools { display: flex; align-items: center; gap: 5px; }
+    .remove-btn { min-height: 32px; background: #fbeaea; color: #a33c3c; padding: 6px 8px; }
+    .item-remove { margin-left: auto; min-height: 30px; background: transparent; color: #a33c3c; padding: 4px 7px; }
+    .item .item-name { flex: 1; }
+    @media (max-width: 520px) {
+      .items, .shopping-grid { grid-template-columns: 1fr; }
+      .add-dish-form { grid-template-columns: 1fr 82px; }
+      .add-dish-form button { grid-column: 1 / -1; }
+      .add-ingredient-form { grid-template-columns: 70px 90px 1fr; }
+      .add-ingredient-form button { grid-column: 1 / -1; }
+    }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <h1>Menu & Grocery</h1>
+    <p class="subtitle">Check off ingredients and edit dish prices. Open once online (HTTPS) to use offline.</p>
+    <div class="summary">
+      <div class="stat"><div class="stat-label">Items checked</div><div class="stat-value" id="progress">0 / 0</div></div>
+      <div class="stat"><div class="stat-label">Dishes</div><div class="stat-value" id="dishCount">0</div></div>
+    </div>
+    <section class="card shopping-card">
+      <div class="card-header">
+        <div class="dish-title">Shopping summary</div>
+      </div>
+      <div class="shopping-grid" id="shoppingSummary"></div>
+    </section>
+    <form class="add-dish-form" id="addDishForm">
+      <input id="dishName" type="text" placeholder="New dish name" required />
+      <input id="dishPrice" type="number" min="0" step="1" placeholder="Price" value="0" />
+      <button type="submit">Add dish</button>
+    </form>
+    <div id="app"></div>
+  </main>
+  <div class="footer">
+    <div class="footer-inner">
+      <div>
+        <div class="total-label">Total budget</div>
+        <div class="total-amount" id="total">₱0</div>
+      </div>
+      <div class="actions">
+        <button class="install-btn" id="installBtn" type="button">Install</button>
+        <button class="reset-btn" id="resetBtn" type="button">Reset</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const defaultData = [
+      { id: 1, name: "1. Leche Flan", price: 200, items: ["9 pieces eggs", "1 can evap", "1 can condensed milk", "1 can all purpose cream", "1 pack gulaman"] },
+      { id: 2, name: "2. Buko Salad", price: 250, items: ["1 piece buko", "1 can condensed milk", "1 can evap", "1 can all purpose cream", "1 bottle vanilla extract"] },
+      { id: 3, name: "3. Whole Chicken", price: 450, items: ["1 piece whole chicken", "1 can pineapple chunk", "1 kg carrots", "1 kg patatas", "1 bottle patis", "1 bottle suka", "1 bottle oyster sauce", "1 pack pepper"] },
+      { id: 4, name: "4. Menudo", price: 450, items: ["1 kg pork", "1 pack hotdog", "1 kg carrots", "1 kg patatas", "1 pack cornstarch", "1 piece bell pepper"] },
+      { id: 5, name: "5. Humba Kasim", price: 450, items: ["1 kilo pork", "1 bottle suka", "1 bottle patis", "1 pack pork cubes", "1 bottle oil"] },
+      { id: 6, name: "6. Mango Float", price: 450, items: ["1 pack grahams", "1 can condensed milk", "1 can evap", "1 can all purpose cream", "2 pieces mango"] },
+      { id: 7, name: "7. Escabeche", price: 550, items: ["2 pieces whole big fish", "1 bottle ketchup", "1 kg carrots", "1 piece bell pepper", "1 bottle patis", "1 bottle suka"] }
+    ];
+
+    let data = JSON.parse(localStorage.getItem("menuData") || "null") || defaultData;
+    let checks = JSON.parse(localStorage.getItem("menuChecks") || "{}");
+
+    function save() {
+      localStorage.setItem("menuData", JSON.stringify(data));
+      localStorage.setItem("menuChecks", JSON.stringify(checks));
+    }
+
+    function updateTotal() {
+      const total = data.reduce((sum, dish) => sum + (Number(dish.price) || 0), 0);
+      document.getElementById("total").textContent = "₱" + total.toLocaleString();
+      const itemCount = data.reduce((sum, dish) => sum + dish.items.length, 0);
+      const checkedCount = Object.values(checks).filter(Boolean).length;
+      document.getElementById("progress").textContent = `${checkedCount} / ${itemCount}`;
+      document.getElementById("dishCount").textContent = data.length;
+    }
+
+    function toggleItem(key) {
+      checks[key] = !checks[key];
+      save();
+      render();
+    }
+
+    function updatePrice(id, val) {
+      const dish = data.find(d => d.id === id);
+      if (dish) dish.price = Number(val) || 0;
+      save();
+      updateTotal();
+    }
+
+    function resetChecks() {
+      checks = {};
+      save();
+      render();
+    }
+
+    function addDish(name, price) {
+      const nextId = data.reduce((max, dish) => Math.max(max, dish.id), 0) + 1;
+      data.push({ id: nextId, name, price: Number(price) || 0, items: [] });
+      save();
+      render();
+    }
+
+    function removeDish(id) {
+      data = data.filter(dish => dish.id !== id);
+      Object.keys(checks).forEach(key => {
+        if (key.startsWith(`${id}-`)) delete checks[key];
+      });
+      save();
+      render();
+    }
+
+    function addIngredient(dishId, quantity, unit, name) {
+      const dish = data.find(item => item.id === dishId);
+      if (!dish) return;
+      const amount = Number(quantity) > 0 ? Number(quantity) : 1;
+      dish.items.push(`${amount} ${unit} ${name.trim()}`.replace(/\s+/g, " ").trim());
+      save();
+      render();
+    }
+
+    function removeIngredient(dishId, index) {
+      const dish = data.find(item => item.id === dishId);
+      if (!dish) return;
+      dish.items.splice(index, 1);
+      const nextChecks = {};
+      dish.items.forEach((item, newIndex) => {
+        const checked = checks[`${dishId}-${newIndex >= index ? newIndex + 1 : newIndex}`];
+        if (checked) nextChecks[`${dishId}-${newIndex}`] = true;
+      });
+      Object.keys(checks).forEach(key => {
+        if (key.startsWith(`${dishId}-`)) delete checks[key];
+      });
+      Object.assign(checks, nextChecks);
+      save();
+      render();
+    }
+
+    function aggregateShoppingList() {
+      const aliases = {
+        "evap": "Evap",
+        "condensed milk": "Condensed milk",
+        "all purpose cream": "All purpose cream",
+        "gulaman": "Gulaman",
+        "buko": "Buko",
+        "vanilla extract": "Vanilla extract",
+        "whole chicken": "Whole chicken",
+        "pineapple chunk": "Pineapple chunk",
+        "carrots": "Carrots",
+        "patatas": "Patatas",
+        "patis": "Patis",
+        "suka": "Suka",
+        "oyster sauce": "Oyster sauce",
+        "pepper": "Pepper",
+        "pork": "Pork",
+        "hotdog": "Hotdog",
+        "cornstarch": "Cornstarch",
+        "bell pepper": "Bell pepper",
+        "pork cubes": "Pork cubes",
+        "oil": "Oil",
+        "grahams": "Grahams",
+        "mango": "Mango",
+        "whole big fish": "Whole big fish",
+        "ketchup": "Ketchup",
+        "eggs": "Eggs"
+      };
+      const totals = new Map();
+
+      function add(name, quantity, unit) {
+        const key = name.toLowerCase();
+        const item = totals.get(key) || { name: aliases[key] || name, quantities: new Map(), dishCount: 0 };
+        if (quantity) {
+          item.quantities.set(unit, (item.quantities.get(unit) || 0) + quantity);
+        } else {
+          item.dishCount += 1;
+        }
+        totals.set(key, item);
+      }
+
+      data.forEach(dish => {
+        dish.items.forEach(rawItem => {
+          let parts = rawItem.split("&").map(part => part.trim()).filter(Boolean);
+          parts.forEach(part => {
+            let text = part.toLowerCase();
+            const unitMatch = text.match(/^(\d+(?:\.\d+)?)\s+(kilo|kg|pack|can|bottle|piece|pieces|liter|liters|ml)\s+(.+)$/);
+            if (unitMatch) {
+              const unitNames = {
+                kilo: "kilo",
+                kg: "kilo",
+                pack: "packs",
+                can: "cans",
+                bottle: "bottles",
+                piece: "pieces",
+                pieces: "pieces",
+                liter: "liters",
+                liters: "liters",
+                ml: "ml"
+              };
+              add(unitMatch[3], Number(unitMatch[1]), unitNames[unitMatch[2]] || unitMatch[2]);
+              return;
+            }
+            const quantityMatch = text.match(/^(\d+(?:\.\d+)?)\s+(.+)$/);
+            if (quantityMatch) {
+              add(quantityMatch[2], Number(quantityMatch[1]), "");
+              return;
+            }
+            text = text.replace(/^(1\s+)/, "");
+            add(text, null, "");
+          });
+        });
+      });
+
+      return [...totals.values()].sort((a, b) => a.name.localeCompare(b.name)).map(item => {
+        const parts = [];
+        item.quantities.forEach((quantity, unit) => {
+          parts.push(unit ? `${quantity} ${unit}` : `${quantity}`);
+        });
+        if (item.dishCount) {
+          parts.push(`${item.dishCount} dish${item.dishCount === 1 ? "" : "es"}`);
+        }
+        return { name: item.name, amount: parts.join(" + ") };
+      });
+    }
+
+    function renderShoppingSummary() {
+      const summary = document.getElementById("shoppingSummary");
+      summary.innerHTML = aggregateShoppingList().map(item => `
+        <div class="shopping-item">
+          <span>${item.name}</span>
+          <strong>${item.amount}</strong>
+        </div>
+      `).join("");
+    }
+
+    function render() {
+      const app = document.getElementById("app");
+      app.innerHTML = data.map(dish => `
+        <div class="card">
+          <div class="card-header">
+            <div class="dish-title">${dish.name}</div>
+            <div class="card-tools">
+              <div>₱ <input class="price-input" type="number" value="${dish.price}" oninput="updatePrice(${dish.id}, this.value)" /></div>
+              <button class="remove-btn" type="button" onclick="removeDish(${dish.id})">Remove</button>
+            </div>
+          </div>
+          ${dish.items.map((item, idx) => {
+            const key = `${dish.id}-${idx}`;
+            const isChecked = !!checks[key];
+            return `
+              <label class="item ${isChecked ? 'checked' : ''}">
+                <input type="checkbox" ${isChecked ? 'checked' : ''} onchange="toggleItem('${key}')" />
+                <span class="item-name">${item}</span>
+                <button class="item-remove" type="button" onclick="event.stopPropagation(); removeIngredient(${dish.id}, ${idx})">×</button>
+              </label>
+            `;
+          }).join("")}
+          <form class="add-ingredient-form" onsubmit="event.preventDefault(); addIngredient(${dish.id}, this.elements.quantity.value, this.elements.unit.value, this.elements.name.value); this.reset();">
+            <input name="quantity" type="number" min="0" step="0.1" value="1" aria-label="Quantity" />
+            <select name="unit" aria-label="Unit">
+              <option value="piece">piece</option>
+              <option value="pack">pack</option>
+              <option value="can">can</option>
+              <option value="bottle">bottle</option>
+              <option value="kilo">kilo</option>
+              <option value="kg">kg</option>
+              <option value="liter">liter</option>
+              <option value="ml">ml</option>
+              <option value="">no unit</option>
+            </select>
+            <input name="name" type="text" placeholder="Ingredient name" required aria-label="Ingredient name" />
+            <button type="submit">Add</button>
+          </form>
+        </div>
+      `).join("");
+      updateTotal();
+      renderShoppingSummary();
+    }
+
+    document.getElementById("resetBtn").addEventListener("click", resetChecks);
+    document.getElementById("addDishForm").addEventListener("submit", event => {
+      event.preventDefault();
+      const nameInput = document.getElementById("dishName");
+      const priceInput = document.getElementById("dishPrice");
+      addDish(nameInput.value.trim(), priceInput.value);
+      event.target.reset();
+      priceInput.value = "0";
+    });
+
+    let deferredInstallPrompt;
+    const installButton = document.getElementById("installBtn");
+    const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
+    const isStandalone = window.navigator.standalone || window.matchMedia("(display-mode: standalone)").matches;
+
+    window.addEventListener("beforeinstallprompt", event => {
+      event.preventDefault();
+      deferredInstallPrompt = event;
+      installButton.style.display = "inline-block";
+    });
+
+    if (isIOS && !isStandalone) {
+      installButton.style.display = "inline-block";
+      installButton.textContent = "Add";
+    }
+
+    installButton.addEventListener("click", async () => {
+      if (deferredInstallPrompt) {
+        deferredInstallPrompt.prompt();
+        await deferredInstallPrompt.userChoice;
+        deferredInstallPrompt = null;
+        installButton.style.display = "none";
+      } else if (isIOS) {
+        alert("To install: tap the Share button in Safari, then choose Add to Home Screen.");
+      }
+    });
+
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("./sw.js").catch(console.error);
+      });
+    }
+
+    render();
+  </script>
+</body>
+</html>
