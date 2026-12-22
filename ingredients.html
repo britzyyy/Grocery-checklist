@@ -57,9 +57,14 @@
     button { min-height: 42px; border: 0; border-radius: 10px; padding: 10px 12px; font-weight: 750; cursor: pointer; }
     .install-btn { background: #81dfbd; color: #17372f; display: none; }
     .reset-btn { background: #38564d; color: #fff; }
-    .add-dish-form { display: grid; grid-template-columns: 1fr 90px auto; gap: 8px; margin-bottom: 12px; }
+    .add-dish-form { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; margin-bottom: 12px; align-items: center; }
     .add-dish-form input, .add-ingredient-form input, .add-ingredient-form select { min-width: 0; min-height: 42px; border: 1px solid var(--line); border-radius: 9px; background: #fff; color: var(--ink); padding: 8px 10px; }
     .add-dish-form button, .add-ingredient-form button { background: var(--green); color: #fff; }
+    .dish-price-choice { display: flex; align-items: center; gap: 8px; }
+    .dish-price-choice button { border: 1px solid var(--line); background: #fff; color: var(--green); white-space: nowrap; }
+    .dish-price-choice button[aria-expanded="true"] { border-color: var(--green); background: var(--green-light); }
+    .dish-price-field { width: 90px; }
+    .dish-price-field[hidden] { display: none; }
     .add-ingredient-form { display: grid; grid-template-columns: 70px 90px 1fr auto; gap: 6px; margin-top: 10px; padding-top: 10px; border-top: 1px solid #edf2ef; }
     .card-tools { display: flex; align-items: center; gap: 5px; }
     .remove-btn { min-height: 32px; background: #fbeaea; color: #a33c3c; padding: 6px 8px; }
@@ -69,8 +74,9 @@
       .items, .shopping-grid { grid-template-columns: 1fr; }
       .search-form { grid-template-columns: 1fr 1fr; }
       .search-form input { grid-column: 1 / -1; }
-      .add-dish-form { grid-template-columns: 1fr 82px; }
-      .add-dish-form button { grid-column: 1 / -1; }
+      .add-dish-form { grid-template-columns: 1fr auto; }
+      .dish-price-choice { grid-column: 1 / -1; }
+      .add-dish-form > button[type="submit"] { grid-column: 1 / -1; }
       .add-ingredient-form { grid-template-columns: 70px 90px 1fr; }
       .add-ingredient-form button { grid-column: 1 / -1; }
     }
@@ -99,7 +105,10 @@
     </section>
     <form class="add-dish-form" id="addDishForm">
       <input id="dishName" type="text" placeholder="New dish name" required />
-      <input id="dishPrice" type="number" min="0" step="1" placeholder="Price" value="0" />
+      <div class="dish-price-choice">
+        <button id="toggleDishPrice" type="button" aria-expanded="false" aria-controls="dishPrice">Add price</button>
+        <input class="dish-price-field" id="dishPrice" type="number" min="0" step="1" placeholder="₱0" value="0" aria-label="Dish price" hidden />
+      </div>
       <button type="submit">Add dish</button>
     </form>
     <div id="app"></div>
@@ -472,6 +481,18 @@
     }
 
     document.getElementById("resetBtn").addEventListener("click", resetChecks);
+    const toggleDishPrice = document.getElementById("toggleDishPrice");
+    const dishPrice = document.getElementById("dishPrice");
+    toggleDishPrice.addEventListener("click", () => {
+      const isOpen = toggleDishPrice.getAttribute("aria-expanded") === "true";
+      toggleDishPrice.setAttribute("aria-expanded", String(!isOpen));
+      toggleDishPrice.textContent = isOpen ? "Add price" : "Hide price";
+      dishPrice.hidden = isOpen;
+      if (!isOpen) {
+        dishPrice.focus();
+        dishPrice.select();
+      }
+    });
     document.getElementById("addDishForm").addEventListener("submit", event => {
       event.preventDefault();
       const nameInput = document.getElementById("dishName");
@@ -479,6 +500,9 @@
       addDish(nameInput.value.trim(), priceInput.value);
       event.target.reset();
       priceInput.value = "0";
+      priceInput.hidden = true;
+      toggleDishPrice.setAttribute("aria-expanded", "false");
+      toggleDishPrice.textContent = "Add price";
     });
     document.getElementById("searchForm").addEventListener("submit", event => {
       event.preventDefault();
