@@ -1,4 +1,4 @@
-const CACHE_NAME = "menu-grocery-v8";
+const CACHE_NAME = "menu-grocery-v10";
 const APP_FILES = ["index.html", "ingredients.html", "manifest.webmanifest", "icon-192.png", "icon-512.png"];
 const APP_SCOPE = self.registration.scope;
 

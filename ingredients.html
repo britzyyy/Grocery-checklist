@@ -42,6 +42,11 @@
     .price-total strong { color: var(--green); }
     .card-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 10px; border-bottom: 1px solid #edf2ef; }
     .dish-title { font-size: 16px; font-weight: 750; }
+    .dish-price-summary { display: flex; align-items: center; gap: 12px; }
+    .ingredient-total { display: grid; gap: 2px; text-align: right; }
+    .ingredient-total span, .dish-budget-label { color: var(--muted); font-size: 10px; font-weight: 650; }
+    .ingredient-total strong { color: var(--green); font-size: 15px; white-space: nowrap; }
+    .dish-budget { display: grid; justify-items: end; gap: 2px; color: var(--green); font-weight: 800; }
     .price-wrap { display: flex; align-items: center; gap: 3px; color: var(--green); font-weight: 800; }
     .price-input { width: 76px; border: 1px solid var(--line); border-radius: 9px; background: #f9fbfa; color: var(--green); padding: 7px 6px; text-align: right; font-size: 15px; font-weight: 800; }
     .items { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 10px; padding-top: 8px; }
@@ -57,15 +62,10 @@
     button { min-height: 42px; border: 0; border-radius: 10px; padding: 10px 12px; font-weight: 750; cursor: pointer; }
     .install-btn { background: #81dfbd; color: #17372f; display: none; }
     .reset-btn { background: #38564d; color: #fff; }
-    .add-dish-form { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; margin-bottom: 12px; align-items: center; }
+    .add-dish-form { display: grid; grid-template-columns: 1fr 90px auto; gap: 8px; margin-bottom: 12px; }
     .add-dish-form input, .add-ingredient-form input, .add-ingredient-form select { min-width: 0; min-height: 42px; border: 1px solid var(--line); border-radius: 9px; background: #fff; color: var(--ink); padding: 8px 10px; }
     .add-dish-form button, .add-ingredient-form button { background: var(--green); color: #fff; }
-    .dish-price-choice { display: flex; align-items: center; gap: 8px; }
-    .dish-price-choice button { border: 1px solid var(--line); background: #fff; color: var(--green); white-space: nowrap; }
-    .dish-price-choice button[aria-expanded="true"] { border-color: var(--green); background: var(--green-light); }
-    .dish-price-field { width: 90px; }
-    .dish-price-field[hidden] { display: none; }
-    .add-ingredient-form { display: grid; grid-template-columns: 70px 90px 1fr auto; gap: 6px; margin-top: 10px; padding-top: 10px; border-top: 1px solid #edf2ef; }
+    .add-ingredient-form { display: grid; grid-template-columns: 70px 90px minmax(0, 1fr) 112px auto; gap: 6px; margin-top: 10px; padding-top: 10px; border-top: 1px solid #edf2ef; }
     .card-tools { display: flex; align-items: center; gap: 5px; }
     .remove-btn { min-height: 32px; background: #fbeaea; color: #a33c3c; padding: 6px 8px; }
     .item-remove { margin-left: auto; min-height: 30px; background: transparent; color: #a33c3c; padding: 4px 7px; }
@@ -74,10 +74,11 @@
       .items, .shopping-grid { grid-template-columns: 1fr; }
       .search-form { grid-template-columns: 1fr 1fr; }
       .search-form input { grid-column: 1 / -1; }
-      .add-dish-form { grid-template-columns: 1fr auto; }
-      .dish-price-choice { grid-column: 1 / -1; }
-      .add-dish-form > button[type="submit"] { grid-column: 1 / -1; }
-      .add-ingredient-form { grid-template-columns: 70px 90px 1fr; }
+      .add-dish-form { grid-template-columns: 1fr 82px; }
+      .add-dish-form button { grid-column: 1 / -1; }
+      .add-ingredient-form { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+      .add-ingredient-form input[name="name"] { grid-column: 1; }
+      .add-ingredient-form input[name="price"] { grid-column: 2; }
       .add-ingredient-form button { grid-column: 1 / -1; }
     }
   </style>
@@ -85,7 +86,9 @@
 <body>
   <main class="shell">
     <h1>Menu & Grocery</h1>
-    <p class="subtitle">LYLL BATIG NAWNG.</p>
+    <p class="subtitle">
+        
+    </p>
     <nav class="category-nav" id="categoryNav" aria-label="Menu categories"></nav>
     <form class="search-form" id="searchForm" role="search">
       <input id="searchInput" type="search" placeholder="Search dishes or ingredients" aria-label="Search dishes or ingredients" />
@@ -105,10 +108,7 @@
     </section>
     <form class="add-dish-form" id="addDishForm">
       <input id="dishName" type="text" placeholder="New dish name" required />
-      <div class="dish-price-choice">
-        <button id="toggleDishPrice" type="button" aria-expanded="false" aria-controls="dishPrice">Add price</button>
-        <input class="dish-price-field" id="dishPrice" type="number" min="0" step="1" placeholder="₱0" value="0" aria-label="Dish price" hidden />
-      </div>
+      <input id="dishPrice" type="number" min="0" step="1" placeholder="Price" value="0" />
       <button type="submit">Add dish</button>
     </form>
     <div id="app"></div>
@@ -164,7 +164,10 @@
     let searchTerm = "";
     data = data.map(dish => ({
       ...dish,
-      category: categories.includes(dish.category) ? dish.category : "General"
+      category: categories.includes(dish.category) ? dish.category : "General",
+      ingredientPrices: Array.isArray(dish.ingredientPrices)
+        ? dish.ingredientPrices
+        : dish.items.map(() => null)
     }));
     let checks = JSON.parse(localStorage.getItem("menuChecks") || "{}");
 
@@ -214,7 +217,7 @@
 
     function getIngredientPriceLabel(rawItem) {
       const text = rawItem.trim().toLowerCase();
-      const match = text.match(/^(\d+(?:\.\d+)?)\s+(kilo|kg|pack|can|bottle|piece|pieces|liter|liters|ml)\s+(.+)$/);
+      const match = text.match(/^(\d+(?:\.\d+)?)\s+(kilo|kg|gram|grams|g|pack|can|bottle|piece|pieces|liter|liters|ml)\s+(.+)$/);
       const quantity = match ? Number(match[1]) : 0;
       const rawUnit = match ? match[2] : "";
       const name = match ? match[3] : text.replace(/^\d+(?:\.\d+)?\s+/, "");
@@ -240,6 +243,32 @@
       return packagedPriceReferences[name] || "";
     }
 
+    function getEnteredIngredientCost(rawItem, unitPrice) {
+      if (unitPrice === null || unitPrice === undefined || unitPrice === "") return null;
+      const parsedPrice = Number(unitPrice);
+      if (!Number.isFinite(parsedPrice) || parsedPrice < 0) return null;
+      const match = rawItem.trim().match(/^(\d+(?:\.\d+)?)/);
+      const quantity = match ? Number(match[1]) : 1;
+      return quantity * parsedPrice;
+    }
+
+    function getDishIngredientTotal(dish) {
+      return dish.items.reduce(
+        (total, item, index) => total + (getEnteredIngredientCost(item, dish.ingredientPrices[index]) || 0),
+        0
+      );
+    }
+
+    function getEnteredIngredientPriceLabel(rawItem, unitPrice) {
+      const cost = getEnteredIngredientCost(rawItem, unitPrice);
+      if (cost === null) return "";
+      const unitMatch = rawItem.trim().match(/^\d+(?:\.\d+)?\s+(kilo|kg|gram|grams|g|pack|can|bottle|piece|pieces|liter|liters|ml)\s+/);
+      const unit = unitMatch ? unitMatch[1] : "unit";
+      const price = Number(unitPrice).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      const total = cost.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      return `Your estimate: ₱${total} (₱${price}/${unit})`;
+    }
+
     function resetChecks() {
       checks = {};
       save();
@@ -248,7 +277,7 @@
 
     function addDish(name, price) {
       const nextId = data.reduce((max, dish) => Math.max(max, dish.id), 0) + 1;
-      data.push({ id: nextId, name, price: Number(price) || 0, items: [], category: currentCategory });
+      data.push({ id: nextId, name, price: Number(price) || 0, items: [], ingredientPrices: [], category: currentCategory });
       save();
       render();
     }
@@ -262,11 +291,12 @@
       render();
     }
 
-    function addIngredient(dishId, quantity, unit, name) {
+    function addIngredient(dishId, quantity, unit, name, unitPrice) {
       const dish = data.find(item => item.id === dishId);
       if (!dish) return;
       const amount = Number(quantity) > 0 ? Number(quantity) : 1;
       dish.items.push(`${amount} ${unit} ${name.trim()}`.replace(/\s+/g, " ").trim());
+      dish.ingredientPrices.push(unitPrice === "" ? null : Number(unitPrice));
       save();
       render();
     }
@@ -275,6 +305,7 @@
       const dish = data.find(item => item.id === dishId);
       if (!dish) return;
       dish.items.splice(index, 1);
+      dish.ingredientPrices.splice(index, 1);
       const nextChecks = {};
       dish.items.forEach((item, newIndex) => {
         const checked = checks[`${dishId}-${newIndex >= index ? newIndex + 1 : newIndex}`];
@@ -320,9 +351,23 @@
 
       function add(name, quantity, unit) {
         const key = name.toLowerCase();
-        const item = totals.get(key) || { name: aliases[key] || name, key, quantities: new Map(), dishCount: 0 };
+        const item = totals.get(key) || {
+          name: aliases[key] || name,
+          key,
+          quantities: new Map(),
+          dishCount: 0,
+          estimatedLow: 0,
+          estimatedHigh: 0,
+          pricedQuantity: 0
+        };
         if (quantity) {
           item.quantities.set(unit, (item.quantities.get(unit) || 0) + quantity);
+          const reference = priceReferences[key];
+          if (reference && unit === reference.unit) {
+            item.estimatedLow += quantity * reference.low;
+            item.estimatedHigh += quantity * reference.high;
+            item.pricedQuantity += quantity;
+          }
         } else {
           item.dishCount += 1;
         }
@@ -330,15 +375,19 @@
       }
 
       categoryDishes.forEach(dish => {
-        dish.items.forEach(rawItem => {
+        dish.items.forEach((rawItem, index) => {
           let parts = rawItem.split("&").map(part => part.trim()).filter(Boolean);
           parts.forEach(part => {
             let text = part.toLowerCase();
-            const unitMatch = text.match(/^(\d+(?:\.\d+)?)\s+(kilo|kg|pack|can|bottle|piece|pieces|liter|liters|ml)\s+(.+)$/);
+            const enteredCost = getEnteredIngredientCost(part, dish.ingredientPrices[index]);
+            const unitMatch = text.match(/^(\d+(?:\.\d+)?)\s+(kilo|kg|gram|grams|g|pack|can|bottle|piece|pieces|liter|liters|ml)\s+(.+)$/);
             if (unitMatch) {
               const unitNames = {
                 kilo: "kilo",
                 kg: "kilo",
+                gram: "grams",
+                grams: "grams",
+                g: "grams",
                 pack: "packs",
                 can: "cans",
                 bottle: "bottles",
@@ -349,15 +398,39 @@
                 ml: "ml"
               };
               add(unitMatch[3], Number(unitMatch[1]), unitNames[unitMatch[2]] || unitMatch[2]);
+              const item = totals.get(unitMatch[3]);
+              if (enteredCost !== null && item) {
+                const reference = priceReferences[unitMatch[3]];
+                if (reference && (unitNames[unitMatch[2]] || unitMatch[2]) === reference.unit) {
+                  item.estimatedLow -= Number(unitMatch[1]) * reference.low;
+                  item.estimatedHigh -= Number(unitMatch[1]) * reference.high;
+                  item.pricedQuantity -= Number(unitMatch[1]);
+                }
+                item.estimatedLow += enteredCost;
+                item.estimatedHigh += enteredCost;
+                item.pricedQuantity += Number(unitMatch[1]);
+              }
               return;
             }
             const quantityMatch = text.match(/^(\d+(?:\.\d+)?)\s+(.+)$/);
             if (quantityMatch) {
               add(quantityMatch[2], Number(quantityMatch[1]), "");
+              const item = totals.get(quantityMatch[2]);
+              if (enteredCost !== null && item) {
+                item.estimatedLow += enteredCost;
+                item.estimatedHigh += enteredCost;
+                item.pricedQuantity += Number(quantityMatch[1]);
+              }
               return;
             }
             text = text.replace(/^(1\s+)/, "");
             add(text, null, "");
+            const item = totals.get(text);
+            if (enteredCost !== null && item) {
+              item.estimatedLow += enteredCost;
+              item.estimatedHigh += enteredCost;
+              item.pricedQuantity += 1;
+            }
           });
         });
       });
@@ -371,14 +444,13 @@
           parts.push(`${item.dishCount} dish${item.dishCount === 1 ? "" : "es"}`);
         }
         const price = priceReferences[item.key];
-        const pricedQuantity = price ? (item.quantities.get(price.unit) || 0) : 0;
         return {
           name: item.name,
           amount: parts.join(" + "),
           price,
-          pricedQuantity,
-          estimatedLow: price ? pricedQuantity * price.low : 0,
-          estimatedHigh: price ? pricedQuantity * price.high : 0
+          pricedQuantity: item.pricedQuantity,
+          estimatedLow: item.estimatedLow,
+          estimatedHigh: item.estimatedHigh
         };
       });
     }
@@ -388,14 +460,19 @@
       const priceSummary = document.getElementById("priceSummary");
       document.querySelector(".shopping-card .dish-title").textContent = `${currentCategory} shopping summary`;
       const items = aggregateShoppingList(getVisibleDishes());
-      summary.innerHTML = items.length ? items.map(item => `
-        <div class="shopping-item">
-          <span>${item.name}${item.price ? `<small class="shopping-price">${item.pricedQuantity
-            ? `Estimated for ${item.pricedQuantity} ${item.price.unit}: ₱${item.estimatedLow.toLocaleString()}–₱${item.estimatedHigh.toLocaleString()}`
-            : `Reference: ₱${item.price.low}–₱${item.price.high} per ${item.price.unit === "pieces" ? "piece" : "kilo"}`}</small>` : ""}</span>
-          <strong>${item.amount}</strong>
-        </div>
-      `).join("") : `<div class="empty-state">No ingredients yet.</div>`;
+      summary.innerHTML = items.length ? items.map(item => {
+        const priceDetail = item.pricedQuantity > 0
+          ? `Estimated subtotal: ₱${item.estimatedLow.toLocaleString()}–₱${item.estimatedHigh.toLocaleString()}`
+          : item.price
+            ? `Reference: ₱${item.price.low}–₱${item.price.high} per ${item.price.unit === "pieces" ? "piece" : "kilo"}`
+            : "";
+        return `
+          <div class="shopping-item">
+            <span>${item.name}${priceDetail ? `<small class="shopping-price">${priceDetail}</small>` : ""}</span>
+            <strong>${item.amount}</strong>
+          </div>
+        `;
+      }).join("") : `<div class="empty-state">No ingredients yet.</div>`;
 
       const pricedItems = items.filter(item => item.pricedQuantity > 0);
       const estimateLow = pricedItems.reduce((sum, item) => sum + item.estimatedLow, 0);
@@ -408,7 +485,7 @@
           Fresh-food ranges: DA Noche Buena guide, Dec. 21, 2026; the guide does not provide Cebu-specific rates.
           Packaged examples (brand and size specific): ${packagedSRPExamples.join("; ")}.
           DTI SRPs effective May 11, 2026.
-          Items without a matching published unit or exact package are not included in the estimate.
+          Estimate includes entered ingredient prices and matching official-unit ranges; other items are not included.
           Sources: <a href="https://www.da.gov.ph/wp-content/uploads/2026/12/Noche-Buena-Price-Guide-December-21-2026.pdf" target="_blank" rel="noopener">DA price guide</a>
           · <a href="https://www.dti.gov.ph/dti-consumer-space/dti-programs-projects/dti-e-presyo" target="_blank" rel="noopener">DTI e-Presyo</a>.
         </div>
@@ -441,26 +518,38 @@
           <div class="card-header">
             <div class="dish-title">${dish.name}</div>
             <div class="card-tools">
-              <div>₱ <input class="price-input" type="number" value="${dish.price}" oninput="updatePrice(${dish.id}, this.value)" /></div>
+              <div class="dish-price-summary">
+                <div class="ingredient-total">
+                  <span>Ingredients total</span>
+                  <strong>₱${getDishIngredientTotal(dish).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong>
+                </div>
+                <label class="dish-budget">
+                  <span class="dish-budget-label">Dish budget</span>
+                  <span>₱ <input class="price-input" type="number" min="0" step="0.01" value="${dish.price}" aria-label="Dish budget in pesos" oninput="updatePrice(${dish.id}, this.value)" /></span>
+                </label>
+              </div>
               <button class="remove-btn" type="button" onclick="removeDish(${dish.id})">Remove</button>
             </div>
           </div>
           ${dish.items.map((item, idx) => {
             const key = `${dish.id}-${idx}`;
             const isChecked = !!checks[key];
+            const enteredPriceLabel = getEnteredIngredientPriceLabel(item, dish.ingredientPrices[idx]);
             return `
               <label class="item ${isChecked ? 'checked' : ''}">
                 <input type="checkbox" ${isChecked ? 'checked' : ''} onchange="toggleItem('${key}')" />
                 <span class="item-name">${item}</span>
-                ${getIngredientPriceLabel(item) ? `<small class="ingredient-price">${getIngredientPriceLabel(item)}</small>` : ""}
+                ${enteredPriceLabel ? `<small class="ingredient-price">${enteredPriceLabel}</small>` : ""}
+                ${!enteredPriceLabel && getIngredientPriceLabel(item) ? `<small class="ingredient-price">${getIngredientPriceLabel(item)}</small>` : ""}
                 <button class="item-remove" type="button" onclick="event.stopPropagation(); removeIngredient(${dish.id}, ${idx})">×</button>
               </label>
             `;
           }).join("")}
-          <form class="add-ingredient-form" onsubmit="event.preventDefault(); addIngredient(${dish.id}, this.elements.quantity.value, this.elements.unit.value, this.elements.name.value); this.reset();">
+          <form class="add-ingredient-form" onsubmit="event.preventDefault(); addIngredient(${dish.id}, this.elements.quantity.value, this.elements.unit.value, this.elements.name.value, this.elements.price.value); this.reset();">
             <input name="quantity" type="number" min="0" step="0.1" value="1" aria-label="Quantity" />
             <select name="unit" aria-label="Unit">
               <option value="piece">piece</option>
+              <option value="g">g</option>
               <option value="pack">pack</option>
               <option value="can">can</option>
               <option value="bottle">bottle</option>
@@ -471,6 +560,7 @@
               <option value="">no unit</option>
             </select>
             <input name="name" type="text" placeholder="Ingredient name" required aria-label="Ingredient name" />
+            <input name="price" type="number" min="0" step="0.01" placeholder="₱ per unit" aria-label="Price per unit in pesos, optional" />
             <button type="submit">Add</button>
           </form>
         </div>
@@ -481,18 +571,6 @@
     }
 
     document.getElementById("resetBtn").addEventListener("click", resetChecks);
-    const toggleDishPrice = document.getElementById("toggleDishPrice");
-    const dishPrice = document.getElementById("dishPrice");
-    toggleDishPrice.addEventListener("click", () => {
-      const isOpen = toggleDishPrice.getAttribute("aria-expanded") === "true";
-      toggleDishPrice.setAttribute("aria-expanded", String(!isOpen));
-      toggleDishPrice.textContent = isOpen ? "Add price" : "Hide price";
-      dishPrice.hidden = isOpen;
-      if (!isOpen) {
-        dishPrice.focus();
-        dishPrice.select();
-      }
-    });
     document.getElementById("addDishForm").addEventListener("submit", event => {
       event.preventDefault();
       const nameInput = document.getElementById("dishName");
@@ -500,9 +578,6 @@
       addDish(nameInput.value.trim(), priceInput.value);
       event.target.reset();
       priceInput.value = "0";
-      priceInput.hidden = true;
-      toggleDishPrice.setAttribute("aria-expanded", "false");
-      toggleDishPrice.textContent = "Add price";
     });
     document.getElementById("searchForm").addEventListener("submit", event => {
       event.preventDefault();
