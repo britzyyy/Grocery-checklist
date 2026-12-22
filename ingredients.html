@@ -18,6 +18,10 @@
     h1 { margin: 0; font-size: 26px; letter-spacing: -0.5px; }
     .subtitle { margin: 6px 0 18px; color: var(--muted); font-size: 14px; }
     .summary { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 12px; }
+    .category-nav { display: flex; gap: 8px; overflow-x: auto; margin-bottom: 12px; }
+    .category-tab { flex: 0 0 auto; border: 1px solid var(--line); background: #fff; color: var(--muted); }
+    .category-tab[aria-pressed="true"] { border-color: var(--green); background: var(--green); color: #fff; }
+    .empty-state { color: var(--muted); text-align: center; }
     .stat { background: var(--green-light); border-radius: 14px; padding: 12px 14px; }
     .stat-label { color: var(--muted); font-size: 12px; }
     .stat-value { margin-top: 2px; color: var(--green); font-size: 18px; font-weight: 800; }
@@ -64,6 +68,7 @@
   <main class="shell">
     <h1>Menu & Grocery</h1>
     <p class="subtitle">Check off ingredients and edit dish prices. Open once online (HTTPS) to use offline.</p>
+    <nav class="category-nav" id="categoryNav" aria-label="Menu categories"></nav>
     <div class="summary">
       <div class="stat"><div class="stat-label">Items checked</div><div class="stat-value" id="progress">0 / 0</div></div>
       <div class="stat"><div class="stat-label">Dishes</div><div class="stat-value" id="dishCount">0</div></div>
@@ -95,6 +100,7 @@
   </div>
 
   <script>
+    const categories = ["General", "Christmas", "New Year"];
     const defaultData = [
       { id: 1, name: "1. Leche Flan", price: 200, items: ["9 pieces eggs", "1 can evap", "1 can condensed milk", "1 can all purpose cream", "1 pack gulaman"] },
       { id: 2, name: "2. Buko Salad", price: 250, items: ["1 piece buko", "1 can condensed milk", "1 can evap", "1 can all purpose cream", "1 bottle vanilla extract"] },
@@ -106,20 +112,31 @@
     ];
 
     let data = JSON.parse(localStorage.getItem("menuData") || "null") || defaultData;
+    let currentCategory = localStorage.getItem("menuCategory") || "General";
+    if (!categories.includes(currentCategory)) currentCategory = "General";
+    data = data.map(dish => ({
+      ...dish,
+      category: categories.includes(dish.category) ? dish.category : "General"
+    }));
     let checks = JSON.parse(localStorage.getItem("menuChecks") || "{}");
 
     function save() {
       localStorage.setItem("menuData", JSON.stringify(data));
       localStorage.setItem("menuChecks", JSON.stringify(checks));
+      localStorage.setItem("menuCategory", currentCategory);
     }
 
     function updateTotal() {
-      const total = data.reduce((sum, dish) => sum + (Number(dish.price) || 0), 0);
+      const categoryDishes = data.filter(dish => dish.category === currentCategory);
+      const total = categoryDishes.reduce((sum, dish) => sum + (Number(dish.price) || 0), 0);
       document.getElementById("total").textContent = "₱" + total.toLocaleString();
-      const itemCount = data.reduce((sum, dish) => sum + dish.items.length, 0);
-      const checkedCount = Object.values(checks).filter(Boolean).length;
+      const itemCount = categoryDishes.reduce((sum, dish) => sum + dish.items.length, 0);
+      const checkedCount = categoryDishes.reduce(
+        (sum, dish) => sum + dish.items.filter((_, index) => checks[`${dish.id}-${index}`]).length,
+        0
+      );
       document.getElementById("progress").textContent = `${checkedCount} / ${itemCount}`;
-      document.getElementById("dishCount").textContent = data.length;
+      document.getElementById("dishCount").textContent = categoryDishes.length;
     }
 
     function toggleItem(key) {
@@ -143,7 +160,7 @@
 
     function addDish(name, price) {
       const nextId = data.reduce((max, dish) => Math.max(max, dish.id), 0) + 1;
-      data.push({ id: nextId, name, price: Number(price) || 0, items: [] });
+      data.push({ id: nextId, name, price: Number(price) || 0, items: [], category: currentCategory });
       save();
       render();
     }
@@ -183,7 +200,7 @@
       render();
     }
 
-    function aggregateShoppingList() {
+    function aggregateShoppingList(categoryDishes) {
       const aliases = {
         "evap": "Evap",
         "condensed milk": "Condensed milk",
@@ -224,7 +241,7 @@
         totals.set(key, item);
       }
 
-      data.forEach(dish => {
+      categoryDishes.forEach(dish => {
         dish.items.forEach(rawItem => {
           let parts = rawItem.split("&").map(part => part.trim()).filter(Boolean);
           parts.forEach(part => {
@@ -271,17 +288,39 @@
 
     function renderShoppingSummary() {
       const summary = document.getElementById("shoppingSummary");
-      summary.innerHTML = aggregateShoppingList().map(item => `
+      const categoryDishes = data.filter(dish => dish.category === currentCategory);
+      document.querySelector(".shopping-card .dish-title").textContent = `${currentCategory} shopping summary`;
+      const items = aggregateShoppingList(categoryDishes);
+      summary.innerHTML = items.length ? items.map(item => `
         <div class="shopping-item">
           <span>${item.name}</span>
           <strong>${item.amount}</strong>
         </div>
-      `).join("");
+      `).join("") : `<div class="empty-state">No ingredients yet.</div>`;
+    }
+
+    function renderCategories() {
+      const nav = document.getElementById("categoryNav");
+      nav.innerHTML = categories.map(category => {
+        const count = data.filter(dish => dish.category === category).length;
+        return `
+          <button class="category-tab" type="button" aria-pressed="${category === currentCategory}"
+            onclick="selectCategory('${category}')">${category} (${count})</button>
+        `;
+      }).join("");
+    }
+
+    function selectCategory(category) {
+      if (!categories.includes(category)) return;
+      currentCategory = category;
+      save();
+      render();
     }
 
     function render() {
       const app = document.getElementById("app");
-      app.innerHTML = data.map(dish => `
+      const categoryDishes = data.filter(dish => dish.category === currentCategory);
+      app.innerHTML = categoryDishes.length ? categoryDishes.map(dish => `
         <div class="card">
           <div class="card-header">
             <div class="dish-title">${dish.name}</div>
@@ -318,7 +357,8 @@
             <button type="submit">Add</button>
           </form>
         </div>
-      `).join("");
+      `).join("") : `<div class="card empty-state">No dishes in ${currentCategory} yet. Add a dish above to get started.</div>`;
+      renderCategories();
       updateTotal();
       renderShoppingSummary();
     }
